@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Cine Abandonado 3D</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    #ayuda {
+      position: fixed; top: 10px; left: 10px; z-index: 10;
+      font-family: monospace; font-size: 13px; color: #ff9bf5;
+      background: rgba(10,5,24,.7); padding: 8px 12px; border: 1px solid #ff4fd8;
+      pointer-events: none;
+    }
+  </style>
+  <script>
+    function registrarComponentes() {
+    // ---------- Alfombra galaxia: planetas, estrellas y anillos sobre el piso ----------
+    AFRAME.registerComponent('alfombra', {
+      schema: { cantidad: { default: 520 }, ancho: { default: 30 }, largo: { default: 30 } },
+      init: function () {
+        const colores = ['#ff2a2a', '#00e5ff', '#ffe600', '#ff3df2', '#3dff6b', '#ff8a00'];
+        const d = this.data;
+        for (let i = 0; i < d.cantidad; i++) {
+          const x = (Math.random() - 0.5) * d.ancho;
+          const z = (Math.random() - 0.5) * d.largo;
+          const c = colores[Math.floor(Math.random() * colores.length)];
+          const tipo = Math.random();
+          const e = document.createElement('a-entity');
+          e.setAttribute('position', `${x} 0.02 ${z}`);
+          if (tipo < 0.4) {            // planeta
+            e.setAttribute('geometry', `primitive: circle; radius: ${0.06 + Math.random() * 0.14}; segments: 12`);
+            e.setAttribute('rotation', '-90 0 0');
+          } else if (tipo < 0.7) {     // anillo
+            const r = 0.1 + Math.random() * 0.15;
+            e.setAttribute('geometry', `primitive: ring; radiusInner: ${r * 0.7}; radiusOuter: ${r}; segmentsTheta: 12`);
+            e.setAttribute('rotation', '-90 0 0');
+          } else {                     // estrella (cruz)
+            e.setAttribute('geometry', 'primitive: plane; width: 0.35; height: 0.03');
+            e.setAttribute('rotation', `-90 ${Math.random() * 180} 0`);
+            const e2 = document.createElement('a-entity');
+            e2.setAttribute('geometry', 'primitive: plane; width: 0.03; height: 0.35');
+            e2.setAttribute('material', `color: ${c}; emissive: ${c}; emissiveIntensity: 0.7; shader: standard`);
+            e.appendChild(e2);
+          }
+          e.setAttribute('material', `color: ${c}; emissive: ${c}; emissiveIntensity: 0.7; shader: standard`);
+          this.el.appendChild(e);
+        }
+      }
+    });
+
+    // ---------- Luz que parpadea (foco a punto de morir) ----------
+    AFRAME.registerComponent('parpadeo', {
+      schema: { base: { default: 1 }, prob: { default: 0.08 } },
+      init: function () {
+        this.t = setInterval(() => {
+          const apagado = Math.random() < this.data.prob;
+          const val = apagado ? 0.05 : this.data.base * (0.75 + Math.random() * 0.35);
+          this.el.setAttribute('light', 'intensity', val);
+        }, 120);
+      },
+      remove: function () { clearInterval(this.t); }
+    });
+
+    // ---------- Polvo flotando ----------
+    AFRAME.registerComponent('polvo', {
+      schema: { cantidad: { default: 70 } },
+      init: function () {
+        for (let i = 0; i < this.data.cantidad; i++) {
+          const x = (Math.random() - 0.5) * 28;
+          const y = 0.5 + Math.random() * 7;
+          const z = -20 + Math.random() * 26;
+          const p = document.createElement('a-sphere');
+          p.setAttribute('radius', 0.025 + Math.random() * 0.03);
+          p.setAttribute('position', `${x} ${y} ${z}`);
+          p.setAttribute('material', 'color: #ffd9ff; opacity: 0.55; shader: flat');
+          p.setAttribute('animation', `property: position; to: ${x + (Math.random() - 0.5) * 3} ${y + (Math.random() - 0.5) * 2} ${z + (Math.random() - 0.5) * 3}; dur: ${6000 + Math.random() * 7000}; dir: alternate; loop: true; easing: easeInOutSine`);
+          this.el.appendChild(p);
+        }
+      }
+    });
+    } // fin registrarComponentes
+
+    // ---------- Carga de A-Frame con varias fuentes de respaldo ----------
+    const FUENTES = [
+      'aframe.min.js', // copia local (opcional, si la descargas junto a este archivo)
+      'https://cdn.jsdelivr.net/npm/aframe@1.7.0/dist/aframe.min.js',
+      'https://unpkg.com/aframe@1.7.0/dist/aframe.min.js',
+      'https://aframe.io/releases/1.7.0/aframe.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/aframe/1.4.2/aframe.min.js'
+    ];
+
+    function montarEscena() {
+      registrarComponentes();
+      const t = document.getElementById('escena');
+      document.body.appendChild(t.content.cloneNode(true));
+    }
+
+    function cargar(i) {
+      if (i >= FUENTES.length) {
+        document.getElementById('ayuda').textContent =
+          'No se pudo cargar A-Frame. Descarga aframe.min.js y ponlo junto a este archivo.';
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = FUENTES[i];
+      s.onload = function () {
+        if (window.AFRAME) {
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', montarEscena);
+          } else { montarEscena(); }
+        } else { cargar(i + 1); }
+      };
+      s.onerror = function () { cargar(i + 1); };
+      document.head.appendChild(s);
+    }
+    cargar(0);
+  </script>
+</head>
+<body>
+<div id="ayuda">WASD = moverte · Mouse = mirar · clic en la pantalla para capturar el mouse</div>
+
+<template id="escena">
+<a-scene fog="type: exponential; color: #0b0420; density: 0.045" renderer="antialias: true; colorManagement: true" background="color: #05020d">
+
+  <!-- ====== LUCES (poca luz, saturada) ====== -->
+  <a-entity light="type: ambient; color: #4a2f9a; intensity: 0.35"></a-entity>
+  <a-entity light="type: point; color: #ff7a1a; intensity: 1.1; distance: 18; decay: 1.6" position="-6 6.5 -4" parpadeo="base: 1.1; prob: 0.05"></a-entity>
+  <a-entity light="type: point; color: #1ac8ff; intensity: 1.0; distance: 18; decay: 1.6" position="7 6.5 -8" parpadeo="base: 1.0; prob: 0.12"></a-entity>
+  <a-entity light="type: point; color: #ff2fd0; intensity: 0.9; distance: 16; decay: 1.6" position="0 3 -17" parpadeo="base: 0.9; prob: 0.06"></a-entity>
+  <a-entity light="type: point; color: #ffe14a; intensity: 0.6; distance: 12; decay: 1.8" position="11 3 -3" parpadeo="base: 0.6; prob: 0.3"></a-entity>
+
+  <!-- ====== CÁMARA ====== -->
+  <a-entity position="0 1.6 7">
+    <a-camera wasd-controls="acceleration: 40" look-controls></a-camera>
+  </a-entity>
+
+  <!-- ====== PISO + ALFOMBRA ====== -->
+  <a-plane rotation="-90 0 0" width="32" height="34" position="0 0 -8" material="color: #170a5c; roughness: 1; shader: standard"></a-plane>
+  <a-entity position="0 0 -7" alfombra="cantidad: 520; ancho: 30; largo: 30"></a-entity>
+
+  <!-- manchas oscuras / humedad -->
+  <a-circle rotation="-90 0 0" radius="2.2" position="-5 0.03 -2" material="color: #000; opacity: 0.55; shader: flat"></a-circle>
+  <a-circle rotation="-90 0 0" radius="1.4" position="6 0.03 -11" material="color: #000; opacity: 0.5; shader: flat"></a-circle>
+  <a-circle rotation="-90 0 0" radius="3" position="1 0.03 -6" material="color: #09021f; opacity: 0.45; shader: flat"></a-circle>
+
+  <!-- ====== PAREDES ====== -->
+  <!-- fondo -->
+  <a-box position="0 4.5 -22" width="32" height="9" depth="0.3" material="color: #d98b3a; roughness: 1"></a-box>
+  <a-box position="0 0.9 -21.8" width="32" height="1.8" depth="0.2" material="color: #8a3a1a; roughness: 1"></a-box>
+  <!-- izquierda -->
+  <a-box position="-16 4.5 -8" width="0.3" height="9" depth="34" material="color: #e0709a; roughness: 1"></a-box>
+  <!-- derecha -->
+  <a-box position="16 4.5 -8" width="0.3" height="9" depth="34" material="color: #c9902a; roughness: 1"></a-box>
+  <!-- pared trasera (detrás de cámara) -->
+  <a-box position="0 4.5 9" width="32" height="9" depth="0.3" material="color: #7a2a8a; roughness: 1"></a-box>
+
+  <!-- ====== TECHO ====== -->
+  <a-plane rotation="90 0 0" width="32" height="34" position="0 9 -8" material="color: #1e0840; roughness: 1"></a-plane>
+  <!-- huecos del techo (cajas invertidas oscuras) -->
+  <a-box position="-6 8.6 -6" width="12" height="0.8" depth="9" material="color: #3a0d52; roughness: 1"></a-box>
+  <a-box position="8 8.6 -9" width="12" height="0.8" depth="9" material="color: #14127a; roughness: 1"></a-box>
+  <!-- borde amarillo -->
+  <a-box position="-6 8.15 -10.6" width="12.4" height="0.15" depth="0.25" material="color: #ffd400; emissive: #ffb000; emissiveIntensity: 0.5"></a-box>
+  <a-box position="-6 8.15 -1.4" width="12.4" height="0.15" depth="0.25" material="color: #ffd400; emissive: #ffb000; emissiveIntensity: 0.5"></a-box>
+  <a-box position="8 8.15 -13.6" width="12.4" height="0.15" depth="0.25" material="color: #ffe14a; emissive: #ffd400; emissiveIntensity: 0.5"></a-box>
+  <a-box position="8 8.15 -4.4" width="12.4" height="0.15" depth="0.25" material="color: #ffe14a; emissive: #ffd400; emissiveIntensity: 0.5"></a-box>
+
+  <!-- neones curvos del techo -->
+  <a-torus position="-6 8.1 -6" rotation="90 0 0" radius="4.3" radius-tubular="0.07" arc="180" segments-tubular="40"
+           material="color: #ff6a00; emissive: #ff6a00; emissiveIntensity: 1.4"></a-torus>
+  <a-torus position="-6 8.1 -6" rotation="90 180 0" radius="4.9" radius-tubular="0.06" arc="180" segments-tubular="40"
+           material="color: #ff2a8a; emissive: #ff2a8a; emissiveIntensity: 1.3"></a-torus>
+  <a-torus position="8 8.1 -9" rotation="90 0 0" radius="4.3" radius-tubular="0.07" arc="180" segments-tubular="40"
+           material="color: #00d9ff; emissive: #00d9ff; emissiveIntensity: 1.4"></a-torus>
+  <a-torus position="8 8.1 -9" rotation="90 180 0" radius="4.9" radius-tubular="0.06" arc="200" segments-tubular="40"
+           material="color: #7a5cff; emissive: #7a5cff; emissiveIntensity: 1.3"></a-torus>
+  <a-torus position="0 7.6 -15" rotation="0 0 0" radius="6" radius-tubular="0.06" arc="180" segments-tubular="40"
+           material="color: #ff9a00; emissive: #ff9a00; emissiveIntensity: 1.2"></a-torus>
+
+  <!-- focos empotrados (algunos muertos) -->
+  <a-cylinder position="-9 8.58 -4" radius="0.22" height="0.05" material="color: #fff1b0; emissive: #ffd45a; emissiveIntensity: 1"></a-cylinder>
+  <a-cylinder position="-6 8.58 -4" radius="0.22" height="0.05" material="color: #222; emissive: #000"></a-cylinder>
+  <a-cylinder position="-3 8.58 -4" radius="0.22" height="0.05" material="color: #fff1b0; emissive: #ffd45a; emissiveIntensity: 1"></a-cylinder>
+  <a-cylinder position="-9 8.58 -8" radius="0.22" height="0.05" material="color: #222; emissive: #000"></a-cylinder>
+  <a-cylinder position="-6 8.58 -8" radius="0.22" height="0.05" material="color: #fff1b0; emissive: #ffd45a; emissiveIntensity: 1"></a-cylinder>
+  <a-cylinder position="5 8.58 -7" radius="0.22" height="0.05" material="color: #fff1b0; emissive: #ffd45a; emissiveIntensity: 1"></a-cylinder>
+  <a-cylinder position="8 8.58 -7" radius="0.22" height="0.05" material="color: #222; emissive: #000"></a-cylinder>
+  <a-cylinder position="11 8.58 -7" radius="0.22" height="0.05" material="color: #fff1b0; emissive: #ffd45a; emissiveIntensity: 1"></a-cylinder>
+  <a-cylinder position="8 8.58 -11" radius="0.22" height="0.05" material="color: #fff1b0; emissive: #ffd45a; emissiveIntensity: 1"></a-cylinder>
+
+  <!-- ====== VITRAL / MURAL GEOMÉTRICO (pared izquierda) ====== -->
+  <a-entity position="-15.8 4 -9" rotation="0 90 0">
+    <a-circle radius="3" position="0 0 0" material="color: #ff5a3a; emissive: #ff3a1a; emissiveIntensity: 0.35; side: double"></a-circle>
+    <a-circle radius="2.1" position="2.5 -0.8 0.02" material="color: #2a9bff; emissive: #1a6bff; emissiveIntensity: 0.35; side: double"></a-circle>
+    <a-circle radius="1.6" position="-3.2 1.2 0.02" material="color: #ffe14a; emissive: #ffc400; emissiveIntensity: 0.35; side: double"></a-circle>
+    <a-circle radius="1.2" position="0.4 1.6 0.04" material="color: #b02aff; emissive: #8a1aff; emissiveIntensity: 0.4; side: double"></a-circle>
+    <a-triangle vertex-a="0 2 0" vertex-b="-2 -2 0" vertex-c="2 -2 0" position="5 0.5 0.03" material="color: #00e0a0; emissive: #00c080; emissiveIntensity: 0.35; side: double"></a-triangle>
+    <a-triangle vertex-a="0 2 0" vertex-b="-1.5 -1.5 0" vertex-c="1.5 -1.5 0" position="-5.5 -0.5 0.03" material="color: #ff3da0; emissive: #ff1a80; emissiveIntensity: 0.35; side: double"></a-triangle>
+    <a-plane width="1" height="7" position="-1.6 0 0.05" rotation="0 0 35" material="color: #1a0a40; side: double"></a-plane>
+    <a-plane width="0.8" height="7" position="3 0 0.05" rotation="0 0 -30" material="color: #1a0a40; side: double"></a-plane>
+  </a-entity>
+
+  <!-- coronas (conos) -->
+  <a-cone position="-15.5 5.2 -14" radius-bottom="0.9" radius-top="0.05" height="1.8" segments-radial="5"
+          material="color: #ff3dd0; emissive: #ff00b0; emissiveIntensity: 0.6"></a-cone>
+  <a-cone position="-15.5 5.2 -16" radius-bottom="0.9" radius-top="0.05" height="1.8" segments-radial="5"
+          material="color: #ffd400; emissive: #ffb000; emissiveIntensity: 0.6"></a-cone>
+  <a-cone position="-15.5 5.2 -12" radius-bottom="0.9" radius-top="0.05" height="1.8" segments-radial="5"
+          material="color: #7a3dff; emissive: #5a1dff; emissiveIntensity: 0.6"></a-cone>
+
+  <!-- ====== BALCÓN CON PÓSTERS (pared derecha) ====== -->
+  <a-box position="15.4 5.6 -10" width="1.2" height="0.4" depth="16" material="color: #ffb000; emissive: #ff8a00; emissiveIntensity: 0.3"></a-box>
+  <a-plane position="15.7 6.6 -14.5" rotation="0 -90 0" width="2.4" height="3" material="color: #ff2a5a; emissive: #ff0a3a; emissiveIntensity: 0.4"></a-plane>
+  <a-plane position="15.7 6.6 -11.5" rotation="0 -90 0" width="2.4" height="3" material="color: #1ab0ff; emissive: #0a80ff; emissiveIntensity: 0.4"></a-plane>
+  <a-plane position="15.7 6.6 -8.5" rotation="0 -90 0" width="2.4" height="3" material="color: #ffe14a; emissive: #ffc400; emissiveIntensity: 0.4"></a-plane>
+  <a-plane position="15.7 6.6 -5.5" rotation="0 -90 0" width="2.4" height="3" material="color: #a22aff; emissive: #7a0aff; emissiveIntensity: 0.4"></a-plane>
+  <!-- póster caído / chueco -->
+  <a-plane position="15.7 6.4 -2.5" rotation="0 -90 18" width="2.4" height="3" material="color: #00e0a0; emissive: #00b080; emissiveIntensity: 0.3"></a-plane>
+
+  <!-- ====== PARED DEL FONDO: GAME ROOM ====== -->
+  <a-box position="-3.2 2 -21.6" width="3.4" height="4" depth="0.4" material="color: #6a2a14"></a-box>
+  <a-box position="3.2 2 -21.6" width="3.4" height="4" depth="0.4" material="color: #6a2a14"></a-box>
+  <a-box position="-3.2 4.35 -21.4" width="3" height="0.6" depth="0.2" material="color: #2a0a18; emissive: #ff9a00; emissiveIntensity: 0.25"></a-box>
+  <a-box position="3.2 4.35 -21.4" width="3" height="0.6" depth="0.2" material="color: #2a0a18; emissive: #ff9a00; emissiveIntensity: 0.25"></a-box>
+  <a-text value="GAME" position="-3.2 4.35 -21.25" align="center" width="6" color="#ffcf6a"></a-text>
+  <a-text value="ROOM" position="3.2 4.35 -21.25" align="center" width="6" color="#ffcf6a"></a-text>
+  <!-- adentro de las puertas: máquinas arcade encendidas -->
+  <a-box position="-3.8 1.2 -21.9" width="0.9" height="2.2" depth="0.7" material="color: #0a0a2a; emissive: #00ff80; emissiveIntensity: 0.5"></a-box>
+  <a-box position="-2.6 1.2 -21.9" width="0.9" height="2.2" depth="0.7" material="color: #0a0a2a; emissive: #ff2a8a; emissiveIntensity: 0.5"></a-box>
+  <a-box position="2.6 1.2 -21.9" width="0.9" height="2.2" depth="0.7" material="color: #0a0a2a; emissive: #1a9bff; emissiveIntensity: 0.5"></a-box>
+  <a-box position="3.8 1.2 -21.9" width="0.9" height="2.2" depth="0.7" material="color: #0a0a2a; emissive: #ffe14a; emissiveIntensity: 0.1"></a-box>
+  <a-entity light="type: point; color: #00ff9a; intensity: 0.6; distance: 7" position="-3.2 2 -20" parpadeo="base: 0.6; prob: 0.2"></a-entity>
+
+  <!-- pósters pequeños en el fondo -->
+  <a-plane position="-9.5 2.8 -21.8" width="1.6" height="2.4" material="color: #20a0ff; emissive: #0a60ff; emissiveIntensity: 0.4"></a-plane>
+  <a-plane position="-7.5 2.8 -21.8" width="0.9" height="1.4" material="color: #ff3a3a; emissive: #ff0a0a; emissiveIntensity: 0.4"></a-plane>
+  <a-plane position="7.5 2.8 -21.8" width="0.9" height="1.4" material="color: #ff3a3a; emissive: #ff0a0a; emissiveIntensity: 0.4"></a-plane>
+  <a-plane position="9.5 2.8 -21.8" width="0.9" height="1.4" material="color: #ffe14a; emissive: #ffc400; emissiveIntensity: 0.4" rotation="0 0 -8"></a-plane>
+
+  <!-- ====== MOSTRADOR GUEST (derecha) ====== -->
+  <a-box position="12 0.55 -4" width="5" height="1.1" depth="1.6" material="color: #1a0a2a; emissive: #3a0a5a; emissiveIntensity: 0.2"></a-box>
+  <a-box position="12 1.15 -4" width="5.2" height="0.1" depth="1.8" material="color: #ff6a00; emissive: #ff6a00; emissiveIntensity: 0.8"></a-box>
+  <a-box position="13.6 4.4 -3.2" width="2.8" height="0.9" depth="0.25" material="color: #ff4a00; emissive: #ff4a00; emissiveIntensity: 0.9"></a-box>
+  <a-text value="GUEST" position="13.6 4.4 -3.05" align="center" width="6" color="#ffe0c0"></a-text>
+
+  <!-- columna con detalle -->
+  <a-box position="10 4.5 -1" width="1.4" height="9" depth="1.4" material="color: #e09a2a; roughness: 1"></a-box>
+  <a-box position="10 8 -0.25" width="1.5" height="0.3" depth="0.2" material="color: #ff2a8a; emissive: #ff2a8a; emissiveIntensity: 0.8"></a-box>
+
+  <!-- ====== ABANDONO: escombros, techo caído, cables ====== -->
+  <!-- placas del techo caídas -->
+  <a-box position="-2 0.1 -1" rotation="8 25 4" width="1.6" height="0.08" depth="1.6" material="color: #cfc0a0; roughness: 1"></a-box>
+  <a-box position="-1.2 0.35 -1.6" rotation="35 -10 12" width="1.4" height="0.08" depth="1.4" material="color: #bba88a; roughness: 1"></a-box>
+  <a-box position="4 0.08 -5" rotation="3 60 -2" width="1.5" height="0.08" depth="1.5" material="color: #cfc0a0; roughness: 1"></a-box>
+  <a-box position="-8 0.1 -12" rotation="6 5 3" width="1.6" height="0.08" depth="1.6" material="color: #a8946e; roughness: 1"></a-box>
+  <a-box position="1 0.07 -14" rotation="2 40 0" width="1.2" height="0.08" depth="1.2" material="color: #cfc0a0; roughness: 1"></a-box>
+  <!-- hueco por donde cayó -->
+  <a-box position="-2 8.55 -1" width="1.8" height="0.1" depth="1.8" material="color: #000"></a-box>
+
+  <!-- cables colgando -->
+  <a-cylinder position="3 7.2 -2" radius="0.025" height="3.2" rotation="6 0 4" material="color: #111"></a-cylinder>
+  <a-sphere position="3.2 5.5 -2.1" radius="0.16" material="color: #ff2a2a; emissive: #ff0000; emissiveIntensity: 1" animation="property: material.emissiveIntensity; from: 0.1; to: 1.6; dur: 700; dir: alternate; loop: true"></a-sphere>
+  <a-cylinder position="-10 7 -14" radius="0.025" height="3" rotation="-5 0 -6" material="color: #111"></a-cylinder>
+  <a-cylinder position="-10.3 5.6 -14.1" radius="0.025" height="1.5" rotation="10 0 20" material="color: #222"></a-cylinder>
+  <a-cylinder position="6 7.6 -16" radius="0.02" height="2" rotation="0 0 8" material="color: #111"></a-cylinder>
+
+  <!-- banca volteada -->
+  <a-box position="-12 0.45 -6" rotation="0 20 0" width="2.6" height="0.15" depth="0.7" material="color: #3a1a0a"></a-box>
+  <a-box position="-12.9 0.2 -6.3" rotation="0 20 0" width="0.12" height="0.45" depth="0.6" material="color: #111"></a-box>
+  <a-box position="-11.1 0.2 -5.7" rotation="0 20 0" width="0.12" height="0.45" depth="0.6" material="color: #111"></a-box>
+  <!-- banca tirada de lado -->
+  <a-box position="-2 0.35 -9" rotation="0 -30 85" width="2.6" height="0.15" depth="0.7" material="color: #3a1a0a"></a-box>
+
+  <!-- bote / cono de precaución -->
+  <a-cone position="5 0.35 -1.5" radius-bottom="0.3" radius-top="0.05" height="0.7" material="color: #ff6a00; emissive: #ff4a00; emissiveIntensity: 0.3"></a-cone>
+  <a-cylinder position="-6 0.4 -14" radius="0.3" height="0.8" rotation="80 0 20" material="color: #1a6a8a; emissive: #0a3a5a; emissiveIntensity: 0.3"></a-cylinder>
+
+  <!-- letrero ABIERTO medio muerto -->
+  <a-box position="0 3.2 -21.4" width="2.4" height="0.7" depth="0.15" material="color: #220a18; emissive: #ff0066; emissiveIntensity: 0.3" animation="property: material.emissiveIntensity; from: 0; to: 1.2; dur: 1400; dir: alternate; loop: true; easing: easeInOutQuad"></a-box>
+  <a-text value="ABIERTO" position="0 3.2 -21.3" align="center" width="4" color="#ff7ab8"></a-text>
+
+  <!-- polvo -->
+  <a-entity polvo="cantidad: 70"></a-entity>
+
+</a-scene>
+</template>
+</body>
+</html>
